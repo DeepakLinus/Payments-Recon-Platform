@@ -28,6 +28,22 @@ Bank statement (UTR) ------+                         |
                                          SNS alert on unmatched txns
 ```
 
+```mermaid
+flowchart LR
+    A["Internal transactions"] --> L
+    B["Gateway settlement CSV<br/>(daily, SFTP)"] --> L
+    C["Bank statement<br/>(UTR)"] --> L
+    L["S3 landing"] --> R["S3 raw<br/>immutable"]
+    R --> G["Glue PySpark<br/>clean + standardize"]
+    G --> I[("Iceberg<br/>Glue Catalog")]
+    I --> D["dbt on Athena<br/>star schema"]
+    D --> M["Reconciliation<br/>1. exact txn ID<br/>2. amount + date + UTR<br/>3. fee-adjusted"]
+    M --> F[("fct_recon_results<br/>+ double-entry ledger")]
+    F --> N["SNS alert<br/>unmatched / aging"]
+    EB["EventBridge"] --> SF["Step Functions"]
+    SF -.->|"Glue, dbt, checks"| G
+```
+
 All infrastructure is managed with Terraform.
 
 ## Design decisions
